@@ -160,6 +160,13 @@ def cmd_migrate(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ui(args: argparse.Namespace) -> int:
+    """Serve the browser UI (stdlib only, local only by default)."""
+    from .ui.server import main as ui_main
+
+    return ui_main(["--host", args.host, "--port", str(args.port)])
+
+
 def cmd_test(args: argparse.Namespace) -> int:
     return harness_main(
         [
@@ -196,6 +203,13 @@ def build_parser() -> argparse.ArgumentParser:
     test.add_argument("--env", default="dev", help="Environment (for reporting).")
     test.add_argument("--ordered", action="store_true", help="Compare rows in order.")
     test.set_defaults(func=cmd_test)
+
+    ui = sub.add_parser(
+        "ui", help="Serve the browser UI (local only, http://127.0.0.1:8000)."
+    )
+    ui.add_argument("--host", default="127.0.0.1", help="Bind address (default 127.0.0.1).")
+    ui.add_argument("--port", type=int, default=8000, help="Port (default 8000).")
+    ui.set_defaults(func=cmd_ui)
     return parser
 
 

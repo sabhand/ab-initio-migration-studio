@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ab Initio Migration Studio</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: #f4f6f8; color: #1c2530; line-height: 1.5; }
+  header { background: #12324f; color: #fff; padding: 1.2rem 1rem; }
+  header h1 { margin: 0; font-size: 1.4rem; }
+  header p { margin: .3rem 0 0; opacity: .85; }
+  header a { color: #bcd8ef; }
+  main { max-width: 960px; margin: 0 auto; padding: 1rem; }
+  section { background: #fff; border: 1px solid #d8dee3; border-radius: 8px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
+  h2 { margin-top: 0; font-size: 1.15rem; }
+  label { display: block; font-weight: 600; margin: .6rem 0 .2rem; }
+  input[type="text"], select { width: 100%; max-width: 420px; padding: .45rem; border: 1px solid #b9c4cd; border-radius: 4px; font: inherit; }
+  input[type="file"] { display: block; margin: .3rem 0; }
+  .fileinfo { font-size: .9rem; color: #4a5a68; margin-left: .4rem; }
+  button { background: #12324f; color: #fff; border: none; border-radius: 4px; padding: .55rem 1rem; font: inherit; cursor: pointer; margin: .4rem .4rem .4rem 0; }
+  button.secondary { background: #5a6b7a; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .examples { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .example-card { flex: 1 1 260px; border: 1px solid #d8dee3; border-radius: 6px; padding: .7rem; background: #fbfcfd; }
+  .example-card h3 { margin: 0 0 .3rem; font-size: 1rem; }
+  .example-card p { margin: .2rem 0; font-size: .92rem; }
+  .status { padding: .6rem .8rem; border-radius: 4px; margin: .6rem 0; display: none; }
+  .status.show { display: block; }
+  .status.ok { background: #e2f3e5; border: 1px solid #7fc48d; }
+  .status.err { background: #fdecea; border: 1px solid #e0a19a; }
+  .status.info { background: #e8f0f8; border: 1px solid #9dbddb; }
+  .badge { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-weight: 700; }
+  .badge.pass { background: #2e7d32; color: #fff; }
+  .badge.fail { background: #b3261e; color: #fff; }
+  pre { background: #0f1e2b; color: #d7e6f2; padding: .8rem; border-radius: 6px; overflow: auto; max-height: 420px; font-size: .85rem; white-space: pre-wrap; word-break: break-word; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  th, td { border: 1px solid #d8dee3; padding: .35rem .5rem; text-align: left; }
+  th { background: #eef2f5; }
+  .conf { height: 8px; background: #e3e9ed; border-radius: 4px; overflow: hidden; }
+  .conf > div { height: 100%; background: #2e7d32; }
+  .tabs { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .6rem; }
+  .tabs button { background: #eef2f5; color: #1c2530; }
+  .tabs button.active { background: #12324f; color: #fff; }
+  .tabpane { display: none; }
+  .tabpane.active { display: block; }
+  .hint { font-size: .9rem; color: #4a5a68; }
+  footer { text-align: center; color: #6b7a86; font-size: .85rem; padding: 1rem; }
+  @media (max-width: 600px) { main { padding: .5rem; } section { padding: .8rem; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ab Initio Migration Studio</h1>
+  <p>Turn an Ab Initio graph (.mp) + control (.ctl) + override (.ovr) into SQL, a generic PySpark / Databricks script, configs — and prove the output matches. Local only, no extra install.
+  <a href="https://github.com/sabhand/ab-initio-migration-studio" target="_blank" rel="noopener">GitHub: sabhand/ab-initio-migration-studio</a></p>
+</header>
+<main>
+
+<section>
+  <h2>Step 1 — Try a built-in example, or upload your own graph</h2>
+  <p class="hint">Examples are reconstructions from public training material (see each example's SOURCE.md in the repo) plus one synthetic example. They run entirely on your machine.</p>
+  <div class="examples" id="examples"><p>Loading examples…</p></div>
+  <hr>
+  <label for="graph">Graph file (.mp) — required</label>
+  <input type="file" id="graph" accept=".mp,.xml">
+  <label for="control">Control file (.ctl) — required</label>
+  <input type="file" id="control" accept=".ctl">
+  <label for="override">Override file (.ovr) — optional</label>
+  <input type="file" id="override" accept=".ovr">
+  <label for="dml">Record format files (.dml) — if your graph references any</label>
+  <input type="file" id="dml" accept=".dml" multiple>
+  <p class="hint">Graphs usually reference .dml files next to the graph. Upload those too, or the parser will report them as missing.</p>
+  <p class="hint">Files stay on your machine — they are uploaded only to this local server (127.0.0.1), parsed as data, and never executed. Max 5 MB per file.</p>
+</section>
+
+<section>
+  <h2>Step 2 — Environment &amp; job name</h2>
+  <label for="env">Environment</label>
+  <select id="env">
+    <option value="dev" selected>dev</option>
+    <option value="test">test</option>
+    <option value="prod">prod</option>
+  </select>
+  <label for="jobName">Job name (letters, numbers, _ and - only)</label>
+  <input type="text" id="jobName" value="my_job" maxlength="64">
+</section>
+
+<section>
+  <h2>Step 3 — Migrate</h2>
+  <button id="migrateBtn">Migrate graph → SQL + script</button>
+  <div class="status" id="migrateStatus"></div>
+  <div id="results" style="display:none">
+    <div class="tabs">
+      <button data-tab="sql" class="active">Generated SQL</button>
+      <button data-tab="patterns">Patterns detected</button>
+      <button data-tab="files">Generated files</button>
+      <button data-tab="test">Test the output</button>
+    </div>
+    <div class="tabpane active" id="tab-sql">
+      <button id="copySql" class="secondary">Copy SQL</button>
+      <pre id="sqlOut"></pre>
+    </div>
+    <div class="tabpane" id="tab-patterns">
+      <div id="patternsOut"></div>
+    </div>
+    <div class="tabpane" id="tab-files">
+      <p><a id="zipLink" href="#">Download all as .zip</a> (generated files, excluding test output)</p>
+      <ul id="filesOut"></ul>
+    </div>
+    <div class="tabpane" id="tab-test">
+      <p class="hint">Upload the same input CSVs the graph used, plus the expected output CSV. The generated SQL is run on those inputs and compared row by row.</p>
+      <label for="inputs">Input CSVs (one or more)</label>
+      <input type="file" id="inputs" accept=".csv" multiple>
+      <label for="expected">Expected output CSV</label>
+      <input type="file" id="expected" accept=".csv">
+      <button id="testBtn">Run test</button>
+      <div class="status" id="testStatus"></div>
+      <div id="testOut"></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>What this does — and what it does not</h2>
+  <ul>
+    <li>Parses the simplified XML graph format documented in the README — not Ab Initio's proprietary binary .mp files.</li>
+    <li>Generates ANSI SQL (one CTE per component), a generic config-driven PySpark script, a local SQLite runner, env + job configs, and helper modules for the patterns it detects.</li>
+    <li>Tests by replaying the generated SQL on the same input and diffing the output — a regression check, not a proof of equivalence on untested inputs.</li>
+  </ul>
+</section>
+</main>
+<footer>Ab Initio Migration Studio — local UI, no data leaves your machine. Run with <code>python -m abinitio_migration_studio.ui</code></footer>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let currentJob = null;
+
+function showStatus(el, kind, text) {
+  el.className = "status show " + kind;
+  el.textContent = text;
+}
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+async function loadExamples() {
+  try {
+    const res = await fetch("/api/examples");
+    const data = await res.json();
+    $("examples").innerHTML = data.examples.map((ex) =>
+      `<div class="example-card"><h3>${esc(ex.title)}</h3><p>${esc(ex.description)}</p>` +
+      `<p class="hint">${esc(ex.source)}</p>` +
+      `<button data-example="${esc(ex.name)}">Load &amp; test this example</button></div>`
+    ).join("");
+    document.querySelectorAll("[data-example]").forEach((btn) => {
+      btn.addEventListener("click", () => loadExample(btn.dataset.example));
+    });
+  } catch (e) {
+    $("examples").innerHTML = "<p>Could not load examples: " + esc(e.message) + "</p>";
+  }
+}
+
+async function loadExample(name) {
+  const btn = document.querySelector(`[data-example="${name}"]`);
+  if (btn) btn.disabled = true;
+  showStatus($("migrateStatus"), "info", "Loading example " + name + "…");
+  try {
+    const form = new FormData();
+    form.append("example", name);
+    form.append("env", $("env").value);
+    const res = await fetch("/api/load-example", { method: "POST", body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Load failed");
+    showResults(data);
+    const t = data.test;
+    showStatus($("migrateStatus"), "ok",
+      "Example " + name + " migrated. Test: " + t.result +
+      " (" + t.actual_rows + " of " + t.expected_rows + " rows).");
+    showTestResult(t);
+  } catch (e) {
+    showStatus($("migrateStatus"), "err", "Error: " + e.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function showResults(data) {
+  currentJob = data.job;
+  $("results").style.display = "block";
+  $("sqlOut").textContent = data.sql || "(no SQL generated)";
+  const pats = data.patterns || [];
+  $("patternsOut").innerHTML = pats.length ? pats.map((p) =>
+    `<div style="margin-bottom:.8rem"><strong>${esc(p.name)}</strong> — confidence ${p.confidence}` +
+    `<div class="conf"><div style="width:${Math.round(p.confidence * 100)}%"></div></div>` +
+    `<p>${esc(p.description || "")}</p>` +
+    (p.evidence && p.evidence.length ? `<p class="hint">Evidence: ${esc(p.evidence.join("; "))}</p>` : "") +
+    (p.helper_files && p.helper_files.length ? `<p class="hint">Helpers: ${esc(p.helper_files.join(", "))}</p>` : "") +
+    `</div>`
+  ).join("") : "<p>No patterns detected with confidence ≥ 0.6.</p>";
+  $("filesOut").innerHTML = (data.files || []).map((f) =>
+    `<li><a href="/api/download?job=${encodeURIComponent(data.job)}&amp;path=${encodeURIComponent(f)}">${esc(f)}</a></li>`
+  ).join("");
+  $("zipLink").href = "/api/download-zip?job=" + encodeURIComponent(data.job);
+}
+
+function showTestResult(t) {
+  const badge = t.passed ? '<span class="badge pass">PASS</span>' : '<span class="badge fail">FAIL</span>';
+  let html = `<p>${badge} Expected ${t.expected_rows} rows, actual ${t.actual_rows} rows.</p>`;
+  if (t.message) html += `<p class="hint">${esc(t.message)}</p>`;
+  if (t.diff && t.diff.length) {
+    html += `<table><tr><th>#</th><th>Kind</th><th>Values</th></tr>` +
+      t.diff.map((d) => `<tr><td>${d.row}</td><td>${esc(d.kind)}</td><td>${esc(d.values.join(", "))}</td></tr>`).join("") +
+      `</table>`;
+  }
+  $("testOut").innerHTML = html;
+}
+
+$("migrateBtn").addEventListener("click", async () => {
+  const graph = $("graph").files[0];
+  const control = $("control").files[0];
+  if (!graph || !control) {
+    showStatus($("migrateStatus"), "err", "Upload a graph (.mp) and a control file (.ctl) first — or load a built-in example above.");
+    return;
+  }
+  const btn = $("migrateBtn");
+  btn.disabled = true;
+  showStatus($("migrateStatus"), "info", "Migrating…");
+  try {
+    const form = new FormData();
+    form.append("graph", graph);
+    form.append("control", control);
+    const ovr = $("override").files[0];
+    if (ovr) form.append("override", ovr);
+    for (const f of $("dml").files) form.append("dml", f);
+    form.append("env", $("env").value);
+    form.append("job_name", $("jobName").value || "job");
+    const res = await fetch("/api/migrate", { method: "POST", body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Migration failed");
+    showResults(data);
+    showStatus($("migrateStatus"), "ok",
+      "Migrated job '" + data.job + "'. " + (data.patterns || []).length +
+      " pattern(s) detected. Now run the test (Test tab) with the graph's input CSVs.");
+  } catch (e) {
+    showStatus($("migrateStatus"), "err", "Error: " + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("testBtn").addEventListener("click", async () => {
+  if (!currentJob) {
+    showStatus($("testStatus"), "err", "Migrate a graph or load an example first.");
+    return;
+  }
+  const inputs = $("inputs").files;
+  const expected = $("expected").files[0];
+  if (!inputs.length || !expected) {
+    showStatus($("testStatus"), "err", "Upload at least one input CSV and the expected output CSV.");
+    return;
+  }
+  const btn = $("testBtn");
+  btn.disabled = true;
+  showStatus($("testStatus"), "info", "Running test…");
+  try {
+    const form = new FormData();
+    form.append("job_name", currentJob);
+    for (const f of inputs) form.append("inputs", f);
+    form.append("expected", expected);
+    const res = await fetch("/api/test", { method: "POST", body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Test failed");
+    showTestResult(data);
+    showStatus($("testStatus"), data.passed ? "ok" : "err",
+      data.passed ? "PASS — generated output matches expected output." : "FAIL — see the diff below.");
+  } catch (e) {
+    showStatus($("testStatus"), "err", "Error: " + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("copySql").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("sqlOut").textContent);
+    $("copySql").textContent = "Copied!";
+    setTimeout(() => { $("copySql").textContent = "Copy SQL"; }, 1500);
+  } catch (e) {
+    $("copySql").textContent = "Copy failed — select the text manually";
+  }
+});
+
+document.querySelectorAll(".tabs button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tabpane").forEach((p) => p.classList.remove("active"));
+    btn.classList.add("active");
+    $("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+loadExamples();
+</script>
+</body>
+</html>

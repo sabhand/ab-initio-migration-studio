@@ -1,6 +1,7 @@
 # Ab Initio Migration Studio
 
-A CLI tool that converts an Ab Initio graph (`.mp`) plus its control file
+A CLI tool — with a browser UI that needs no extra install — that
+converts an Ab Initio graph (`.mp`) plus its control file
 (`.ctl`) and override file (`.ovr`) into:
 
 1. **A SQL file** with the ETL transformations (one CTE per component,
@@ -19,10 +20,109 @@ simplified, documented XML graph format described below, not Ab Initio's
 proprietary binary `.mp` files, and a subset of Ab Initio components.
 See [Limitations](#limitations).
 
-## Quick start
+There is also a **browser UI** — no extra install beyond the steps
+below. See [Browser UI](#browser-ui).
+
+## Installation
+
+Prerequisites: **Python 3.10 or newer** and **git**. No other tools are
+needed to run the CLI or the browser UI. (PySpark / Databricks is only
+needed to run a *generated* Spark script on a cluster; the local
+runner and the test harness use only the standard library + PyYAML.)
 
 ```bash
+# 1. Get the code
+git clone https://github.com/sabhand/ab-initio-migration-studio.git
+cd ab-initio-migration-studio
+
+# 2. Create and activate a virtual environment (recommended)
+python -m venv .venv
+
+# macOS / Linux:
+source .venv/bin/activate
+# Windows (PowerShell):
+# .venv\Scripts\Activate.ps1
+# Windows (cmd):
+# .venv\Scripts\activate.bat
+
+# 3. Install the only runtime dependency (PyYAML) — and pytest, for
+#    running the test suite
 pip install -r requirements.txt
+
+# 4. Verify the install — expect 50 tests passing
+python -m pytest -q
+```
+
+Troubleshooting:
+
+- `python: command not found` — use `python3` instead of `python`
+  (macOS/Linux), or install Python 3.10+ from python.org and tick
+  "Add Python to PATH" on Windows.
+- `pip install` fails on permissions — make sure the virtual
+  environment is activated (your prompt should show `(.venv)`); do
+  not use `sudo pip install`.
+- `ModuleNotFoundError: yaml` — the virtual environment was not
+  activated when you ran `pip install`; activate it and re-run step 3.
+- Tests fail on a fresh clone — run them from the repo root
+  (`cd ab-initio-migration-studio` first); the tests import the
+  package from the repo root.
+
+## Browser UI
+
+Prefer clicking to typing? The same migrate + test pipeline is
+available in a browser UI, with **no extra install** — it is a
+standard-library-only web server (``http.server``) that ships with
+the package, so anything you installed in [Installation](#installation)
+is already enough. No Streamlit, Flask, FastAPI or npm.
+
+```bash
+# From the repo root, with the virtual environment activated:
+python -m abinitio_migration_studio.ui
+# — or the CLI alias:
+python -m abinitio_migration_studio.cli ui
+# Open http://127.0.0.1:8000 in your browser (press Ctrl+C to stop).
+# Use --port 8001 (or any free port) if 8000 is taken.
+```
+
+What you see, step by step:
+
+1. **Step 1 — Try a built-in example, or upload your own graph.**
+   Click a built-in example (Customer orders, Case Study 1, or
+   DML/XFR) to migrate *and* test it in one click, or upload your
+   own graph (`.mp`, required), control file (`.ctl`, required),
+   override file (`.ovr`, optional) and any `.dml` files the graph
+   references. Files are sent only to this local server and are
+   parsed as data, never executed; max 5 MB per file.
+2. **Step 2 — Environment & job name.** Pick dev / test / prod and
+   a job name (letters, numbers, `_` and `-` only).
+3. **Step 3 — Migrate.** The results appear in tabs: **Generated
+   SQL** (with a Copy button), **Patterns detected** (name, confidence
+   bar, evidence, helper files), **Generated files** (download links
+   plus "Download all as .zip"), and **Test the output** — upload the
+   graph's input CSVs and its expected output CSV, click Run test,
+   and get a PASS / FAIL badge, row counts and a diff table of the
+   first differing rows.
+
+The UI is **local only**: by default it binds to `127.0.0.1`, so it
+is reachable only from your own machine. Do not pass
+`--host 0.0.0.0` unless you understand that it exposes the UI (and
+its file uploads) on your network.
+
+API (for scripting, same server): `GET /api/examples`,
+`POST /api/migrate` (multipart: `graph`, `control`, optional
+`override` and `dml`, plus `env` and `job_name`),
+`POST /api/test` (multipart: `job_name`, `inputs`, `expected`),
+`POST /api/load-example` (`example`, `env`),
+`GET /api/download?job=<name>&path=<file>`,
+`GET /api/download-zip?job=<name>`.
+
+## Quick start
+
+Follow [Installation](#installation) first, then from the repo root:
+
+```bash
+# (requirements are already installed from the Installation step)
+# Migrate the synthetic example (Join + Reformat + Filter + Rollup)
 
 # Migrate the synthetic example (Join + Reformat + Filter + Rollup)
 python -m abinitio_migration_studio.cli migrate \
@@ -224,8 +324,10 @@ ab-initio-migration-studio/
                   dq_checks.py  reject_handling.py  delta.py  split.py
     generator/    script_generator.py  config_generator.py
     validator/    test_harness.py
+    ui/           server.py  __main__.py  index.html
+                  (stdlib-only local web UI — see "Browser UI" above)
   tests/          test_parser.py  test_translator.py  test_patterns.py
-                  test_end_to_end.py  fixtures/
+                  test_end_to_end.py  test_ui.py  fixtures/
   examples/
     sample_customer_orders/   (synthetic)
     public_case_study_1/      (Scribd Case Study 1 + SOURCE.md)
