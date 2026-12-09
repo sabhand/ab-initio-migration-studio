@@ -96,6 +96,7 @@
       <button data-tab="patterns">Patterns detected</button>
       <button data-tab="files">Generated files</button>
       <button data-tab="test">Test the output</button>
+      <button data-tab="explain">Explain (LLM)</button>
     </div>
     <div class="tabpane active" id="tab-sql">
       <button id="copySql" class="secondary">Copy SQL</button>
@@ -117,6 +118,22 @@
       <button id="testBtn">Run test</button>
       <div class="status" id="testStatus"></div>
       <div id="testOut"></div>
+    </div>
+    <div class="tabpane" id="tab-explain">
+      <p class="hint"><strong>Optional, off by default.</strong> Ask an LLM to explain this job — only when you click the button below. Nothing is sent automatically. By default only the job structure is sent (component names/types, expressions, SQL, pattern names, counts) — never input CSV data or row values. The answer is AI-generated and unverified: check it against the SQL before acting on it, and it is never written into generated files.</p>
+      <p class="hint" id="llmStatus">LLM status: checking…</p>
+      <label for="explainMode">What to ask</label>
+      <select id="explainMode">
+        <option value="graph" selected>Explain this job</option>
+        <option value="suggest">Suggest SQL for an unsupported expression</option>
+      </select>
+      <label for="explainQuestion">Question (optional)</label>
+      <input type="text" id="explainQuestion" placeholder="e.g. What does the Rollup do here?">
+      <label for="explainExpression">Unsupported expression (suggest mode only)</label>
+      <input type="text" id="explainExpression" placeholder="e.g. out.x :: is_defined(in.y) ? in.y : 0;">
+      <button id="explainBtn">Ask the LLM</button>
+      <div class="status" id="explainStatus"></div>
+      <pre id="explainOut" style="display:none"></pre>
     </div>
   </div>
 </section>
@@ -280,6 +297,56 @@ $("testBtn").addEventListener("click", async () => {
   } finally {
     btn.disabled = false;
   }
+});
+
+async function refreshLlmStatus() {
+  try {
+    const res = await fetch("/api/llm-status");
+    const data = await res.json();
+    $("llmStatus").textContent = data.configured
+      ? "LLM status: configured — provider " + data.provider + ", model " + data.model + ". Your provider may charge per request."
+      : "LLM status: not configured — " + (data.error || "set AB_INITIO_LLM_PROVIDER, AB_INITIO_LLM_MODEL, AB_INITIO_LLM_BASE_URL and AB_INITIO_LLM_API_KEY to enable it (or provider=stub for the offline test double).");
+  } catch (e) {
+    $("llmStatus").textContent = "LLM status: could not check (" + e.message + ")";
+  }
+}
+
+$("explainBtn").addEventListener("click", async () => {
+  if (!currentJob) {
+    showStatus($("explainStatus"), "err", "Migrate a graph or load an example first.");
+    return;
+  }
+  const btn = $("explainBtn");
+  btn.disabled = true;
+  showStatus($("explainStatus"), "info", "Asking the LLM… (structure only, no input data)");
+  try {
+    const res = await fetch("/api/explain", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        job: currentJob,
+        mode: $("explainMode").value,
+        question: $("explainQuestion").value || null,
+        expression: $("explainExpression").value || null,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Explain failed");
+    const out = $("explainOut");
+    out.style.display = "block";
+    out.textContent = data.answer + "\n\n— " + data.disclaimer + "\nProvider: " + data.provider + ", model: " + data.model + ". Nothing was written to generated files.";
+    showStatus($("explainStatus"), "ok", "Answer received — AI-generated, unverified. Check it against the SQL.");
+  } catch (e) {
+    showStatus($("explainStatus"), "err", "Error: " + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.querySelectorAll(".tabs button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.tab === "explain") refreshLlmStatus();
+  });
 });
 
 $("copySql").addEventListener("click", async () => {

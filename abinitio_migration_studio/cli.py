@@ -18,6 +18,13 @@ Commands:
 ``<job>_local.py``, ``config/env.yaml``, ``config/job.yaml``,
 ``PATTERNS.md``, ``patterns_detected.json``, ``dml/*.dml`` and
 ``helpers/*.py``.
+
+``explain`` is optional and off by default: it asks a configured LLM
+(see README "Optional LLM explain") to explain a generated job, a
+test failure, or suggest SQL for one unsupported expression. It only
+reads the job directory and prints the answer — it never writes to
+generated files, and with no LLM configured it exits 2 with a clear
+message instead of failing the rest of the tool.
 """
 
 from __future__ import annotations
@@ -167,6 +174,59 @@ def cmd_ui(args: argparse.Namespace) -> int:
     return ui_main(["--host", args.host, "--port", str(args.port)])
 
 
+def cmd_explain(args: argparse.Namespace) -> int:
+    """Explain a generated job with the optional LLM (read-only).
+
+    Returns 0 on success, 2 when the LLM is not configured or the
+    job/mode arguments are invalid (message on stderr). The answer
+    is printed, never written into generated files.
+    """
+    from .llm.explain import explain_job
+    from .llm.provider import LlmNotConfiguredError
+
+    try:
+        result = explain_job(
+            args.job,
+            mode=args.mode,
+            question=args.question,
+            expression=args.expression,
+            component=args.component,
+            expected=args.expected,
+            actual=args.actual,
+            allow_data=args.allow_data,
+            graph_path=args.graph,
+        )
+    except LlmNotConfiguredError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    print(
+        f"AI-generated explanation — unverified. "
+        f"Provider: {result.provider}, model: {result.model}."
+    )
+    print(
+        "Sent to the LLM: structure only "
+        f"({result.sent.get('components')} components, "
+        f"{result.sent.get('connections')} connections, "
+        f"{len(result.sent.get('patterns', []))} pattern(s))"
+        + (
+            " + sample differing rows (--allow-data was passed)"
+            if result.sent.get("failure", {}).get("includes_row_values")
+            else ", no input data, no row values"
+        )
+        + "."
+    )
+    print()
+    print(result.answer)
+    print()
+    print(result.disclaimer)
+    if result.mode == "suggest":
+        print("Nothing was written to the generated SQL.")
+    return 0
+
+
 def cmd_test(args: argparse.Namespace) -> int:
     return harness_main(
         [
@@ -210,6 +270,23 @@ def build_parser() -> argparse.ArgumentParser:
     ui.add_argument("--host", default="127.0.0.1", help="Bind address (default 127.0.0.1).")
     ui.add_argument("--port", type=int, default=8000, help="Port (default 8000).")
     ui.set_defaults(func=cmd_ui)
+
+    explain = sub.add_parser(
+        "explain",
+        help="Explain a generated job with the optional LLM (off by default).",
+    )
+    explain.add_argument("--job", required=True, help="Generated job directory, e.g. generated/sample_customer_orders.")
+    explain.add_argument("--graph", default=None, help="Original graph file (.mp) to explain from, if job.yaml cannot locate it.")
+    explain.add_argument("--mode", default="graph", choices=("graph", "failure", "suggest"),
+                         help="graph: explain the job; failure: explain a test diff (counts only); suggest: suggest SQL for one unsupported expression (labelled, never applied).")
+    explain.add_argument("--question", default=None, help="A specific question to ask about the job.")
+    explain.add_argument("--expression", default=None, help="Unsupported expression/component text (suggest mode).")
+    explain.add_argument("--component", default=None, help="Component name for the suggestion (suggest mode).")
+    explain.add_argument("--expected", default=None, help="Expected output CSV (failure mode).")
+    explain.add_argument("--actual", default=None, help="Actual output CSV (failure mode).")
+    explain.add_argument("--allow-data", action="store_true",
+                         help="Opt in to sending up to 5 sample differing rows in failure mode. By default only counts are sent — never pass this with sensitive data.")
+    explain.set_defaults(func=cmd_explain)
     return parser
 
 

@@ -301,6 +301,63 @@ def test_job(
         }
 
 
+def llm_status() -> dict:
+    """Report whether the optional LLM explain layer is configured.
+
+    Never includes the API key — only whether one is set.
+    """
+    from ..llm.provider import LlmNotConfiguredError, load_config_from_env
+
+    try:
+        config = load_config_from_env()
+    except LlmNotConfiguredError as exc:
+        return {"configured": False, "error": str(exc)}
+    except ValueError as exc:
+        return {"configured": False, "error": str(exc)}
+    return {"configured": True, **config.describe()}
+
+
+def explain_job_ui(
+    job_name: str,
+    mode: str = "graph",
+    question: str | None = None,
+    expression: str | None = None,
+    component: str | None = None,
+    allow_data: bool = False,
+) -> dict:
+    """Explain a generated job via the LLM layer (explicit click only).
+
+    Called only from the Explain tab's button — nothing is sent to an
+    LLM automatically. Returns the answer plus its provenance.
+    """
+    from ..llm.explain import explain_job
+
+    job_name = sanitise_job_name(job_name)
+    job_dir = GENERATED_DIR / job_name
+    if not (job_dir / "config" / "job.yaml").exists():
+        raise FileNotFoundError(
+            f"No generated job {job_name!r} found — migrate it first."
+        )
+    result = explain_job(
+        job_dir,
+        mode=mode,
+        question=question,
+        expression=expression,
+        component=component,
+        allow_data=allow_data,
+    )
+    return {
+        "job": job_name,
+        "mode": result.mode,
+        "provider": result.provider,
+        "model": result.model,
+        "answer": result.answer,
+        "disclaimer": result.disclaimer,
+        "sent": result.sent,
+        "applied": False,
+    }
+
+
 def load_example(name: str, env: str = "dev") -> dict:
     """Migrate + test one built-in example; returns migrate + test results."""
     if name not in {e["name"] for e in EXAMPLES}:
@@ -394,6 +451,8 @@ class Handler(BaseHTTPRequestHandler):
                 )
             elif parsed.path == "/api/examples":
                 self._send_json(200, {"examples": EXAMPLES})
+            elif parsed.path == "/api/llm-status":
+                self._send_json(200, llm_status())
             elif parsed.path == "/api/download":
                 self._handle_download(parse_qs(parsed.query))
             elif parsed.path == "/api/download-zip":
@@ -454,6 +513,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._handle_test()
             elif parsed.path == "/api/load-example":
                 self._handle_load_example()
+            elif parsed.path == "/api/explain":
+                self._handle_explain()
             else:
                 self._send_json(404, {"error": f"Not found: {parsed.path}"})
         except (ValueError, FileNotFoundError) as exc:
@@ -493,6 +554,38 @@ class Handler(BaseHTTPRequestHandler):
         if not inputs:
             raise ValueError("Upload at least one input CSV in the 'inputs' field.")
         result = test_job(job, inputs, expected[0][1])
+        self._send_json(200, {"ok": True, **result})
+
+    def _handle_explain(self) -> None:
+        from ..llm.provider import LlmNotConfiguredError
+
+        body = self._read_body()
+        try:
+            payload = json.loads(body.decode("utf-8")) if body else {}
+        except ValueError as exc:
+            raise ValueError(f"Explain request must be JSON: {exc}") from exc
+        if not isinstance(payload, dict):
+            raise ValueError("Explain request must be a JSON object.")
+        mode = payload.get("mode") or "graph"
+        if mode not in ("graph", "failure", "suggest"):
+            raise ValueError(f"Unknown explain mode {mode!r}.")
+        if mode == "failure":
+            raise ValueError(
+                "Failure explanations are available from the CLI "
+                "(`explain --mode failure --expected ... --actual ...`); "
+                "the UI Explain tab covers graph and suggest modes."
+            )
+        try:
+            result = explain_job_ui(
+                payload.get("job") or payload.get("job_name") or "job",
+                mode=mode,
+                question=payload.get("question") or None,
+                expression=payload.get("expression") or None,
+                component=payload.get("component") or None,
+                allow_data=bool(payload.get("allow_data")),
+            )
+        except LlmNotConfiguredError as exc:
+            raise ValueError(str(exc)) from exc
         self._send_json(200, {"ok": True, **result})
 
     def _handle_load_example(self) -> None:

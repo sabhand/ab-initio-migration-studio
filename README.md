@@ -14,6 +14,10 @@ converts an Ab Initio graph (`.mp`) plus its control file
    the graph used and diffs the result against expected graph output.
 5. **A pattern report** (`PATTERNS.md` + `patterns_detected.json`) and
    helper modules for the migration patterns the graph exhibits.
+6. **An optional LLM explain layer** (off by default) that can explain
+   a job, a test failure, or suggest SQL for an unsupported
+   expression — explanations/suggestions only, never applied. See
+   [Optional LLM explain](#optional-llm-explain).
 
 Status: **v1 — working, with documented limits.** It handles the
 simplified, documented XML graph format described below, not Ab Initio's
@@ -49,7 +53,7 @@ source .venv/bin/activate
 #    running the test suite
 pip install -r requirements.txt
 
-# 4. Verify the install — expect 50 tests passing
+# 4. Verify the install — expect 69 tests passing
 python -m pytest -q
 ```
 
@@ -114,7 +118,95 @@ API (for scripting, same server): `GET /api/examples`,
 `POST /api/test` (multipart: `job_name`, `inputs`, `expected`),
 `POST /api/load-example` (`example`, `env`),
 `GET /api/download?job=<name>&path=<file>`,
-`GET /api/download-zip?job=<name>`.
+`GET /api/download-zip?job=<name>`,
+`GET /api/llm-status`, `POST /api/explain` (JSON: `job`, `mode`
+`graph`/`suggest`, optional `question` / `expression` — see
+[Optional LLM explain](#optional-llm-explain)).
+
+## Optional LLM explain
+
+The core pipeline is deterministic and offline — it never calls an
+LLM. The explain layer is an **optional, off-by-default** add-on
+that asks an LLM to *explain* a job, a test failure, or *suggest*
+SQL for one unsupported expression. Its output is suggestions and
+explanations only: it is **never written into generated SQL**,
+configs, or any other file, and it is labelled as AI-generated and
+unverified in the CLI and the UI.
+
+**It is off by default.** With no environment variables set, `explain`
+exits with `LLM not configured — set AB_INITIO_LLM_PROVIDER,
+AB_INITIO_LLM_MODEL, AB_INITIO_LLM_BASE_URL and
+AB_INITIO_LLM_API_KEY …` and everything else works exactly as before.
+
+**Enable it** (provider-agnostic, OpenAI-compatible chat completions,
+standard library only — no new dependencies):
+
+```bash
+export AB_INITIO_LLM_PROVIDER=openai-compatible
+export AB_INITIO_LLM_MODEL=<model name, e.g. gpt-4o-mini>
+export AB_INITIO_LLM_BASE_URL=https://api.openai.com/v1
+export AB_INITIO_LLM_API_KEY=<your key>
+# Optional: AB_INITIO_LLM_TIMEOUT_SECONDS (default 60)
+```
+
+The API key comes **only** from that environment variable: never
+hard-code it, never commit it, never put it in a file in this repo.
+It is sent only as an `Authorization` header, never in a request
+body, and never logged. **Your provider may charge per request** —
+check its pricing before enabling this, and prefer a small/cheap
+model for explanations.
+
+**What is sent / not sent:**
+
+- Sent by default: structure only — component names and types,
+  transform expressions, the generated SQL, detected pattern names
+  and confidences, row counts, and (in failure mode) missing/extra
+  *counts* and column names. No absolute file paths are sent.
+- **Never sent by default:** input CSV contents, expected/actual
+  row values, or any other data rows.
+- Opt-in only: `--allow-data` (CLI, failure mode) sends up to 5
+  sample differing rows. Do not use it with sensitive data. The UI
+  has no allow-data option — it always sends structure only.
+
+**Commands:**
+
+```bash
+# Explain a generated job (structure, flow, patterns)
+python -m abinitio_migration_studio.cli explain \
+  --job generated/sample_customer_orders
+
+# Ask a specific question
+python -m abinitio_migration_studio.cli explain \
+  --job generated/sample_customer_orders \
+  --question "What does the Rollup do here?"
+
+# Explain a test failure — counts only, unless --allow-data is passed
+python -m abinitio_migration_studio.cli explain \
+  --job generated/sample_customer_orders --mode failure \
+  --expected examples/sample_customer_orders/expected_output.csv \
+  --actual generated/sample_customer_orders/output/actual.csv
+
+# Suggest SQL for one unsupported expression — labelled
+# "SUGGESTION — NOT APPLIED", never written into the generated SQL
+python -m abinitio_migration_studio.cli explain \
+  --job generated/sample_customer_orders --mode suggest \
+  --expression "out.x :: is_defined(in.y) ? in.y : 0;" \
+  --component REFORMAT_ORDERS
+```
+
+In the browser UI, the **Explain (LLM)** tab (inside the results,
+after a migrate or example load) shows whether the LLM is configured
+and has an "Ask the LLM" button — nothing is sent until you click
+it, and the answer is shown labelled as AI-generated / unverified.
+
+**Try it without a key:** set `AB_INITIO_LLM_PROVIDER=stub` and the
+explain commands use a deterministic offline test double that needs
+no network and no key. That is what the test suite uses.
+
+**Trust note:** LLM output can be wrong, including confidently wrong
+about a transformation. Treat every explanation and suggestion as
+unverified: check it against the generated SQL and the graph, and
+test any suggested SQL with the harness before using it.
 
 ## Quick start
 
@@ -161,6 +253,8 @@ The same two commands work for the other examples — replace
                                                      config/env.yaml + config/job.yaml
                                                      helpers/*.py (per detected pattern)
                                   validator/ ──► test harness (SQLite replay + diff)
+                                  llm/ (optional, off by default) ──► explanation /
+                                    suggestion only — never written back into SQL
 ```
 
 The generated scripts are **generic runners**: they contain no table
@@ -324,10 +418,12 @@ ab-initio-migration-studio/
                   dq_checks.py  reject_handling.py  delta.py  split.py
     generator/    script_generator.py  config_generator.py
     validator/    test_harness.py
+    llm/          provider.py  prompts.py  explain.py
+                  (optional LLM explain — off by default, see README)
     ui/           server.py  __main__.py  index.html
                   (stdlib-only local web UI — see "Browser UI" above)
   tests/          test_parser.py  test_translator.py  test_patterns.py
-                  test_end_to_end.py  test_ui.py  fixtures/
+                  test_end_to_end.py  test_ui.py  test_llm.py  fixtures/
   examples/
     sample_customer_orders/   (synthetic)
     public_case_study_1/      (Scribd Case Study 1 + SOURCE.md)
