@@ -1,0 +1,5 @@
+record
+  decimal(4) id;
+  string(6) first_name;
+  string(6) last_name;
+end

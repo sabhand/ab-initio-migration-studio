@@ -1,0 +1,6 @@
+record
+  decimal(",") employee_id;
+  string(",") full_name;
+  date(",") join_date;
+  decimal("\n") salary_per_day;
+end

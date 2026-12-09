@@ -1,0 +1,13 @@
+# Override file for public_case_study_1.
+
+[dev]
+DATA_DIR = examples/public_case_study_1/input
+OUTPUT_DIR = generated/public_case_study_1/output
+
+[test]
+DATA_DIR = examples/public_case_study_1/input
+OUTPUT_DIR = generated/public_case_study_1/output_test
+
+[prod]
+DATA_DIR = /data/prod/input
+OUTPUT_DIR = /data/prod/output

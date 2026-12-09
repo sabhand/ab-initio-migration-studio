@@ -1,0 +1,5 @@
+record
+  string(",") customer_id;
+  string(",") name;
+  string("\n") region;
+end

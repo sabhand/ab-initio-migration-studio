@@ -1,0 +1,15 @@
+# Override file for sample_customer_orders.
+# Keys before any section apply to every environment; each [env]
+# section overrides them for that environment.
+
+[dev]
+DATA_DIR = examples/sample_customer_orders/input
+OUTPUT_DIR = generated/sample_customer_orders/output
+
+[test]
+DATA_DIR = examples/sample_customer_orders/input
+OUTPUT_DIR = generated/sample_customer_orders/output_test
+
+[prod]
+DATA_DIR = /data/prod/input
+OUTPUT_DIR = /data/prod/output

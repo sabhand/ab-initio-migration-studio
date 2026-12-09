@@ -1,0 +1,6 @@
+customer_id,customer_name,region,total_amount,order_count
+C001,ALICE SMITH,North,61.00,2
+C002,BOB JONES,South,45.00,1
+C003,CAROL LEE,East,60.00,1
+C004,DAVID KIM,West,7.25,1
+C005,EVE PATEL,North,140.00,2

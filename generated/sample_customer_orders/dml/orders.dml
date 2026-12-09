@@ -1,0 +1,6 @@
+record
+  string(",") order_id;
+  string(",") customer_id;
+  int(",") qty;
+  decimal("\n") price;
+end

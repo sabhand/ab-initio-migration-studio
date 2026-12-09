@@ -1,0 +1,7 @@
+record
+  decimal(",") id;
+  date("DD-MM-YY")(",") join_date;
+  decimal(7,2) salary_per_day;
+  string(",") first_name;
+  string("\n") last_name;
+end

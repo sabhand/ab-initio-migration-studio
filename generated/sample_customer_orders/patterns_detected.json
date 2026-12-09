@@ -1,0 +1,203 @@
+{
+  "job_name": "sample_customer_orders",
+  "generated_on": "2026-12-09",
+  "patterns": [
+    {
+      "name": "staging_to_cleanse_to_load",
+      "detected": true,
+      "confidence": 0.95,
+      "evidence": [
+        "Input(s) ['IN_CUSTOMERS', 'IN_ORDERS'] feed REFORMAT_ORDERS (Reformat) which feeds Output ['OUT_SUMMARY']."
+      ],
+      "components": [
+        "REFORMAT_ORDERS",
+        "OUT_SUMMARY"
+      ],
+      "description": "Raw input is cleansed (Reformat/Filter) and then loaded to an output.",
+      "sql_ctes": [
+        "reformat_orders"
+      ],
+      "helper_files": []
+    },
+    {
+      "name": "lookup_enrichment",
+      "detected": true,
+      "confidence": 0.7,
+      "evidence": [
+        "Join JOIN_ORDERS joins the main stream against IN_CUSTOMERS, a direct Input File with no upstream transform (typical dimension/lookup shape)."
+      ],
+      "components": [
+        "JOIN_ORDERS",
+        "IN_CUSTOMERS"
+      ],
+      "description": "A stream is joined to a reference/dimension input to add descriptive attributes.",
+      "sql_ctes": [
+        "join_orders",
+        "in_customers"
+      ],
+      "helper_files": [
+        "helpers/lookup.py"
+      ]
+    },
+    {
+      "name": "aggregation_summary",
+      "detected": true,
+      "confidence": 0.95,
+      "evidence": [
+        "Rollup ROLLUP_CUSTOMER groups by customer_id, customer_name, region with sum(total_amount) as total_amount, count(order_id) as order_count."
+      ],
+      "components": [
+        "ROLLUP_CUSTOMER"
+      ],
+      "description": "Rows are rolled up into a summary (Rollup / GROUP BY).",
+      "sql_ctes": [
+        "rollup_customer"
+      ],
+      "helper_files": [
+        "helpers/aggregation.py"
+      ]
+    },
+    {
+      "name": "type_conversion_and_cleansing",
+      "detected": true,
+      "confidence": 0.85,
+      "evidence": [
+        "Reformat REFORMAT_ORDERS uses upper(."
+      ],
+      "components": [
+        "REFORMAT_ORDERS"
+      ],
+      "description": "A Reformat casts types or cleanses text (trim/upper/lower/to_date/null handling).",
+      "sql_ctes": [
+        "reformat_orders"
+      ],
+      "helper_files": [
+        "helpers/dq_checks.py"
+      ]
+    },
+    {
+      "name": "join_then_aggregate",
+      "detected": true,
+      "confidence": 0.95,
+      "evidence": [
+        "Join JOIN_ORDERS feeds Rollup ['ROLLUP_CUSTOMER']."
+      ],
+      "components": [
+        "JOIN_ORDERS",
+        "ROLLUP_CUSTOMER"
+      ],
+      "description": "A Join feeds directly (or via cleansing) into a Rollup.",
+      "sql_ctes": [
+        "join_orders",
+        "rollup_customer"
+      ],
+      "helper_files": [
+        "helpers/aggregation.py"
+      ]
+    },
+    {
+      "name": "lookup_then_filter",
+      "detected": true,
+      "confidence": 0.95,
+      "evidence": [
+        "Join JOIN_ORDERS is followed by Filter ['FILTER_POSITIVE']."
+      ],
+      "components": [
+        "JOIN_ORDERS",
+        "FILTER_POSITIVE"
+      ],
+      "description": "A Join's enriched stream is filtered downstream.",
+      "sql_ctes": [
+        "join_orders",
+        "filter_positive"
+      ],
+      "helper_files": [
+        "helpers/lookup.py"
+      ]
+    },
+    {
+      "name": "dedup_and_surrogate_key",
+      "detected": false,
+      "confidence": 0.0,
+      "evidence": [
+        "No Dedup Sort, distinct, or row-number/sequence key found."
+      ],
+      "components": [],
+      "description": "Duplicate rows are removed (Dedup Sort / distinct) and/or a surrogate key is generated.",
+      "sql_ctes": [],
+      "helper_files": []
+    },
+    {
+      "name": "filter_with_reject_flow",
+      "detected": false,
+      "confidence": 0.0,
+      "evidence": [
+        "No Filter feeds a reject/error branch."
+      ],
+      "components": [],
+      "description": "A Filter splits off rejected rows to a separate reject/error output.",
+      "sql_ctes": [],
+      "helper_files": []
+    },
+    {
+      "name": "fan_out_split",
+      "detected": false,
+      "confidence": 0.0,
+      "evidence": [
+        "No component fans out to multiple branches or outputs."
+      ],
+      "components": [],
+      "description": "One stream is fanned out to several downstream branches or outputs.",
+      "sql_ctes": [],
+      "helper_files": []
+    },
+    {
+      "name": "union_merge",
+      "detected": false,
+      "confidence": 0.0,
+      "evidence": [
+        "No Union component and no multi-input merge found."
+      ],
+      "components": [],
+      "description": "Several inputs are merged into one stream (Union / Gather).",
+      "sql_ctes": [],
+      "helper_files": []
+    },
+    {
+      "name": "incremental_delta_load",
+      "detected": false,
+      "confidence": 0.0,
+      "evidence": [
+        "No previous/target dataset, delta naming, or new-or-changed filter found."
+      ],
+      "components": [],
+      "description": "Only new-or-changed rows are processed, usually by joining against a previous/target dataset.",
+      "sql_ctes": [],
+      "helper_files": []
+    },
+    {
+      "name": "reformat_only_passthrough",
+      "detected": false,
+      "confidence": 0.0,
+      "evidence": [
+        "Every Reformat contains business logic (arithmetic, functions, or conditions)."
+      ],
+      "components": [],
+      "description": "A Reformat only renames or casts fields \u2014 no business logic.",
+      "sql_ctes": [],
+      "helper_files": []
+    },
+    {
+      "name": "sort_then_aggregate",
+      "detected": false,
+      "confidence": 0.0,
+      "evidence": [
+        "No Sort immediately upstream of a Rollup."
+      ],
+      "components": [],
+      "description": "Data is sorted immediately before a Rollup.",
+      "sql_ctes": [],
+      "helper_files": []
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+record
+  string(",") customer_id;
+  string(",") customer_name;
+  string(",") region;
+  decimal(",") total_amount;
+  decimal("\n") order_count;
+end

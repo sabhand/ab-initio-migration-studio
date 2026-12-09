@@ -1,0 +1,13 @@
+# Override file for public_dml_xfr.
+
+[dev]
+DATA_DIR = examples/public_dml_xfr/input
+OUTPUT_DIR = generated/public_dml_xfr/output
+
+[test]
+DATA_DIR = examples/public_dml_xfr/input
+OUTPUT_DIR = generated/public_dml_xfr/output_test
+
+[prod]
+DATA_DIR = /data/prod/input
+OUTPUT_DIR = /data/prod/output

@@ -1,0 +1,28 @@
+job_name: public_dml_xfr
+graph: examples/public_dml_xfr/sample.mp
+control: examples/public_dml_xfr/sample.ctl
+override: examples/public_dml_xfr/sample.ovr
+environment: dev
+sql_file: public_dml_xfr.sql
+script_file: public_dml_xfr.py
+local_script_file: public_dml_xfr_local.py
+inputs:
+- component: IN_EMPLOYEES
+  name: employees
+  path: examples/public_dml_xfr/input/employees.csv
+  parameter: INPUT_EMPLOYEES
+  table: employees
+  format: csv
+  dml_file: dml/employees.dml
+outputs:
+- component: OUT_EMPLOYEES
+  name: employees_out
+  path: generated/public_dml_xfr/output/employees_out.csv
+  parameter: OUTPUT_EMPLOYEES
+  table: employees_out
+  format: csv
+parameters:
+  DATA_DIR: examples/public_dml_xfr/input
+  OUTPUT_DIR: generated/public_dml_xfr/output
+  INPUT_EMPLOYEES: examples/public_dml_xfr/input/employees.csv
+  OUTPUT_EMPLOYEES: generated/public_dml_xfr/output/employees_out.csv

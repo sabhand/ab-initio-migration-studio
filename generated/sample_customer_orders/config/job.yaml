@@ -1,0 +1,36 @@
+job_name: sample_customer_orders
+graph: examples/sample_customer_orders/sample.mp
+control: examples/sample_customer_orders/sample.ctl
+override: examples/sample_customer_orders/sample.ovr
+environment: dev
+sql_file: sample_customer_orders.sql
+script_file: sample_customer_orders.py
+local_script_file: sample_customer_orders_local.py
+inputs:
+- component: IN_CUSTOMERS
+  name: customers
+  path: examples/sample_customer_orders/input/customers.csv
+  parameter: INPUT_CUSTOMERS
+  table: customers
+  format: csv
+  dml_file: dml/customers.dml
+- component: IN_ORDERS
+  name: orders
+  path: examples/sample_customer_orders/input/orders.csv
+  parameter: INPUT_ORDERS
+  table: orders
+  format: csv
+  dml_file: dml/orders.dml
+outputs:
+- component: OUT_SUMMARY
+  name: customer_order_summary
+  path: generated/sample_customer_orders/output/customer_order_summary.csv
+  parameter: OUTPUT_SUMMARY
+  table: customer_order_summary
+  format: csv
+parameters:
+  DATA_DIR: examples/sample_customer_orders/input
+  OUTPUT_DIR: generated/sample_customer_orders/output
+  INPUT_CUSTOMERS: examples/sample_customer_orders/input/customers.csv
+  INPUT_ORDERS: examples/sample_customer_orders/input/orders.csv
+  OUTPUT_SUMMARY: generated/sample_customer_orders/output/customer_order_summary.csv

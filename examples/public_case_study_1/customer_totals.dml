@@ -1,0 +1,4 @@
+record
+  decimal(",") cust_id;
+  decimal("\n") total_amount;
+end

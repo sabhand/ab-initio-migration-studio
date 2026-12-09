@@ -1,0 +1,28 @@
+job_name: public_case_study_1
+graph: examples/public_case_study_1/sample.mp
+control: examples/public_case_study_1/sample.ctl
+override: examples/public_case_study_1/sample.ovr
+environment: dev
+sql_file: public_case_study_1.sql
+script_file: public_case_study_1.py
+local_script_file: public_case_study_1_local.py
+inputs:
+- component: IN_CUSTOMER_FILE
+  name: customer_amounts
+  path: examples/public_case_study_1/input/customer_amounts.csv
+  parameter: INPUT_AMOUNTS
+  table: customer_amounts
+  format: csv
+  dml_file: dml/customer_amounts.dml
+outputs:
+- component: OUT_TOTALS
+  name: customer_totals
+  path: generated/public_case_study_1/output/customer_totals.csv
+  parameter: OUTPUT_TOTALS
+  table: customer_totals
+  format: csv
+parameters:
+  DATA_DIR: examples/public_case_study_1/input
+  OUTPUT_DIR: generated/public_case_study_1/output
+  INPUT_AMOUNTS: examples/public_case_study_1/input/customer_amounts.csv
+  OUTPUT_TOTALS: generated/public_case_study_1/output/customer_totals.csv
