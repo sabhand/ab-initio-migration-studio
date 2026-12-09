@@ -249,12 +249,7 @@ Big Data Tech Lead, TIAA Pune (2017–2022); PwC (2015–2017); Capgemini
 (2012–2015). Education: BE, Rajiv Gandhi Technical University, Indore
 (2008–2012).
 
-**Repo status:** the proposed home for this project is
-https://github.com/sabhand/ab-initio-migration-studio — **proposed, not
-yet pushed** (GitHub is not connected yet, so do not treat that link as
-live). A public profile check on 2026-12-09 showed only forks visible
-there, so this will be Sam's first original public project repo in this
-series. Contact: work.sameerbhand@gmail.com.
+**Repo:** https://github.com/sabhand/ab-initio-migration-studio — live, v1 pushed 2026-12-09 (commit bb271c6d). A public profile check on 2026-12-09 showed only forks visible there before this, so this is Sam's first original public project repo in this series. Contact: work.sameerbhand@gmail.com.
 
 ## Limitations — read before trusting the output
 
